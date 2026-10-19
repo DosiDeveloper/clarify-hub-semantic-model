@@ -1,0 +1,100 @@
+# ============================================
+# Clarify Hub — Motor Semántico (Go)
+# ============================================
+
+# ---------- Go ----------
+# Binarios compilados
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/dist/
+/build/
+/semantic-sidecar
+/engine-cli
+/cmd/semantic-sidecar/semantic-sidecar
+/cmd/engine-cli/engine-cli
+
+# Test y cobertura
+*.test
+*.out
+coverage.out
+coverage.html
+coverage.css
+*.coverprofile
+profile.cpu
+profile.mem
+test-results/
+
+# Dependencias (si se usa vendor/)
+/vendor/
+
+# Workspaces de Go
+go.work
+go.work.sum
+
+# Race detector / pprof
+*.prof
+*.pprof
+
+# ---------- Credenciales y config secreta ----------
+# Nunca subir contraseñas ni conexiones reales
+config/connections.yaml
+config/*.local.yaml
+*.pem
+*.key
+*.p12
+*.env
+.env.*
+!.env.example
+
+# ---------- Datos de bases de datos locales ----------
+# DuckDB
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+# SQLite (futuro)
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+# Datos crudos descargados (los CSV de examples/ se versionan)
+/data/
+*.parquet
+
+# ---------- Frontend (web/ — Tauri/React/Svelte) ----------
+node_modules/
+/dist/
+/build/
+/.svelte-kit/
+.next/
+out/
+*.tsbuildinfo
+.vite/
+.cache/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# ---------- Editors y SO ----------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Logs y temporales ----------
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
