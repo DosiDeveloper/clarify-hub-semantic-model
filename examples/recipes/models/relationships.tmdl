@@ -1,0 +1,17 @@
+relationship compra_producto
+	fromColumn: compra.producto_id
+	toColumn: producto.id
+	fromCardinality: many
+	toCardinality: one
+
+relationship receta_receta_ingrediente
+	fromColumn: receta.id
+	toColumn: receta_ingrediente.receta_id
+	fromCardinality: one
+	toCardinality: many
+
+relationship ingrediente_receta_ingrediente
+	fromColumn: ingrediente.id
+	toColumn: receta_ingrediente.ingrediente_id
+	fromCardinality: one
+	toCardinality: many

@@ -1,0 +1,32 @@
+/// Catálogo de productos de la compra
+table producto
+	label: Producto
+	description: Catálogo de productos de la compra
+	source: local.main.productos
+
+	column id
+		dataType: int64
+		label: ID
+	column nombre
+		dataType: string
+		label: Nombre
+	column categoria
+		dataType: string
+		label: Categoría
+	column unidad
+		dataType: string
+		label: Unidad
+	column precio
+		dataType: double
+		label: Precio
+
+	measure num_productos = COUNT(*)
+		label: N.º de productos
+		description: Conteo de productos
+	measure precio_promedio = AVG(precio)
+		label: Precio promedio
+		description: Precio medio de lista
+	measure precio_maximo_metrx = MAX(producto[precio])
+		language: metrx
+		label: Precio máximo (Metrx)
+		description: Precio máximo de lista calculado con Metrx
