@@ -1,0 +1,51 @@
+/// Una fila por línea de compra
+table compra
+	label: Compra
+	description: Una fila por línea de compra
+	source: local.main.compras
+
+	column id
+		dataType: int64
+		label: ID
+	column fecha
+		dataType: date
+		label: Fecha
+	column producto_id
+		dataType: int64
+		label: Producto ID
+	column cantidad
+		dataType: double
+		label: Cantidad
+	column total
+		dataType: double
+		label: Total
+
+	measure gasto_total = SUM(total)
+		label: Gasto total
+		description: Suma del total de cada compra
+	measure ticket_promedio = SUM(total) / COUNT(DISTINCT compra.id)
+		label: Ticket promedio
+		description: Gasto medio por compra
+	measure unidades_total = SUM(cantidad)
+		label: Unidades totales
+		description: Unidades compradas
+	measure num_compras = COUNT(*)
+		label: N.º de compras
+		description: Conteo de líneas de compra
+	measure ticket_metrx = DIVIDE(SUM(compra[total]), COUNTROWS(compra))
+		language: metrx
+		label: Ticket promedio (Metrx)
+		description: Gasto medio por compra calculado con Metrx
+	measure unidades_por_compra_metrx = DIVIDE(SUM(compra[cantidad]), COUNTROWS(compra))
+		language: metrx
+		label: Unidades por compra (Metrx)
+		description: Unidades medias por línea de compra con Metrx
+	measure gasto_pan_metrx = CALCULATE(SUM(compra[total]), producto[nombre] = "Pan")
+		language: metrx
+		label: Gasto en Pan (Metrx)
+		description: Gasto total solo en compras de Pan mediante CALCULATE
+
+	segment desde_2026
+		label: Desde 2026
+		condition: fecha >= '2026-01-01'
+		description: Compras a partir del 1 de enero de 2026

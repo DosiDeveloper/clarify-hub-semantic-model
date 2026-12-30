@@ -1,0 +1,19 @@
+/// Catálogo de ingredientes
+table ingrediente
+	label: Ingrediente
+	description: Catálogo de ingredientes
+	source: local.main.ingredientes
+
+	column id
+		dataType: int64
+		label: ID
+	column nombre
+		dataType: string
+		label: Nombre
+	column unidad
+		dataType: string
+		label: Unidad
+
+	measure num_ingredientes = COUNT(*)
+		label: N.º de ingredientes
+		description: Conteo de ingredientes

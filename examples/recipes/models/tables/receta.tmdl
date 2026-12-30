@@ -1,0 +1,37 @@
+/// Recetas de cocina (una fila por receta)
+table receta
+	label: Receta
+	description: Recetas de cocina (una fila por receta)
+	source: local.main.recetas
+
+	column id
+		dataType: int64
+		label: ID
+	column nombre
+		dataType: string
+		label: Nombre
+	column categoria
+		dataType: string
+		label: Categoría
+	column tiempo_min
+		dataType: int64
+		label: Tiempo (min)
+
+	measure num_recetas = COUNT(*)
+		label: N.º de recetas
+		description: Conteo de recetas
+	measure tiempo_promedio = AVG(tiempo_min)
+		label: Tiempo promedio
+		description: Tiempo medio de preparación en minutos
+	measure tiempo_total = SUM(tiempo_min)
+		label: Tiempo total
+		description: Suma de tiempos de preparación
+
+	segment rapidas
+		label: Rápidas
+		condition: tiempo_min <= 30
+		description: Recetas de 30 minutos o menos
+	segment elaboradas
+		label: Elaboradas
+		condition: tiempo_min > 30
+		description: Recetas de más de 30 minutos

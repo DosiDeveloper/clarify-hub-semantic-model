@@ -1,0 +1,4 @@
+connection local
+	type: duckdb
+	path: "../data/recipes.duckdb"
+	csvDir: "../data"
