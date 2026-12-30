@@ -82,7 +82,7 @@ flowchart TB
 
 - **Dentro del sidecar**: el motor es una librería importada (sin servidor HTTP interno). `engine.New(cfg)` + `Query`/`QueryMetrx`.
 - **IPC**: stdio JSON-RPC 2.0, una línea JSON por mensaje (NDJSON). El consumidor lanza el binario como proceso hijo; peticiones por stdin, respuestas por stdout, logs por stderr. Cero puertos abiertos. Se admiten notificaciones (sin `id`, sin respuesta) y lotes JSON (array).
-- **Empaquetado del binario**: compilación multiplataforma con `go build`; en desarrollo el escritorio lo busca en su carpeta `binaries/` (ver [README del escritorio](https://github.com/DosiDeveloper/clarify-hub-desktop)).
+- **Empaquetado del binario**: compilación multiplataforma con `go build`; las releases de GitHub publican `semantic-sidecar-x86_64-pc-windows-msvc.exe` y su `.sha256` (ver [releases](https://github.com/DosiDeveloper/clarify-hub-semantic-model/releases)). En desarrollo el escritorio lo busca en su carpeta `binaries/`; si no existe, lo descarga desde la última release no borrador, verifica el SHA-256 y lo guarda en `%LOCALAPPDATA%\ClarifyHub\bin\` (ver [README del escritorio](https://github.com/DosiDeveloper/clarify-hub-desktop)).
 
 ### 2.1. Pipeline de una consulta
 
@@ -498,7 +498,7 @@ Resumen de la integración:
 
 - UI nativa con **GPUI Kit** (sin WebView, sin Node/npm).
 - Cliente JSON-RPC propio (`src/rpc/sidecar.rs`): lanza el sidecar Go como proceso hijo con `std::process::Command`, lee `stdout` línea a línea en un hilo dedicado, despacha respuestas por `id` y usa timeout de 30 s. En Windows usa `CREATE_NO_WINDOW`; al cerrar la app mata el proceso hijo (`Drop`).
-- Resolución del binario: `CLARIFY_SIDECAR`, junto al ejecutable de la app, o en `binaries/` del crate (`semantic-sidecar-<target>.exe`).
+- Resolución del binario (`src/rpc/install.rs`): `CLARIFY_SIDECAR`, junto al ejecutable de la app, `binaries/` del crate (`semantic-sidecar-<target>.exe`) o la caché `%LOCALAPPDATA%\ClarifyHub\bin\semantic-sidecar.exe`. Si falta, descarga la última release no borrador de GitHub con asset `semantic-sidecar-x86_64-pc-windows-msvc.exe`, verifica el SHA-256 del asset `.sha256` y escribe el binario de forma atómica antes de lanzarlo.
 - Pantallas: **Conexiones**, **Entidades** (explorador), **Consultas** (constructor SQL y editor/ejecutor Metrx), **Resultados** (tabla, SQL generado y gráfico) y **Modelo TMDL** (editor TMDL con `model.reload`).
 - El editor de modelo carga y concatena todos los `.tmdl` del directorio de modelos de ejemplo encontrado desde el cwd/ejecutable/manifiesto; al pulsar «Validar y aplicar» envía `{"tmdl": "..."}` a `model.reload` y recarga el catálogo.
 

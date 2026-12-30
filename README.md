@@ -234,7 +234,35 @@ go build -o semantic-sidecar ./cmd/semantic-sidecar
 echo '{"jsonrpc":"2.0","id":1,"method":"catalog.list"}' | ./semantic-sidecar
 ```
 
-Para la app de escritorio (repo hermano `clarify-hub-desktop`, clonado en el mismo directorio padre), el binario se coloca en `clarify-hub-desktop/binaries/semantic-sidecar-x86_64-pc-windows-msvc.exe` (desde la raíz del motor: `go build -o ..\clarify-hub-desktop\binaries\semantic-sidecar-x86_64-pc-windows-msvc.exe ./cmd/semantic-sidecar`). Ese binario no se versiona (el `.gitignore` del escritorio ignora `binaries/*` salvo `.gitkeep`). El escritorio lo busca en `CLARIFY_SIDECAR`, junto al ejecutable de la app, o en su carpeta `binaries/`.
+Para la app de escritorio (repo hermano `clarify-hub-desktop`, clonado en el mismo directorio padre), el binario se coloca en `clarify-hub-desktop/binaries/semantic-sidecar-x86_64-pc-windows-msvc.exe` (desde la raíz del motor: `go build -o ..\clarify-hub-desktop\binaries\semantic-sidecar-x86_64-pc-windows-msvc.exe ./cmd/semantic-sidecar`). Ese binario no se versiona (el `.gitignore` del escritorio ignora `binaries/*` salvo `.gitkeep`). El escritorio lo busca en `CLARIFY_SIDECAR`, junto al ejecutable de la app, en su carpeta `binaries/` o en la caché local de descargas; si no lo encuentra, lo descarga desde GitHub Releases.
+
+### Release alpha y descarga desde el escritorio
+
+Las releases de GitHub del repo publican el sidecar para Windows x64 con estos assets:
+
+- `semantic-sidecar-x86_64-pc-windows-msvc.exe`: binario compilado con `CGO_ENABLED=0` (sin `gcc`).
+- `semantic-sidecar-x86_64-pc-windows-msvc.exe.sha256`: hash SHA-256 en formato `sha256sum` (`<hex>  <archivo>`).
+
+Compilación local del asset de release:
+
+```powershell
+$env:CGO_ENABLED = "0"
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+New-Item -ItemType Directory -Force dist | Out-Null
+go build -trimpath -ldflags="-s -w" -o dist\semantic-sidecar-x86_64-pc-windows-msvc.exe .\cmd\semantic-sidecar
+(Get-FileHash dist\semantic-sidecar-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower() + "  semantic-sidecar-x86_64-pc-windows-msvc.exe" | Set-Content -Encoding ASCII dist\semantic-sidecar-x86_64-pc-windows-msvc.exe.sha256
+```
+
+Al arrancar, `clarify-hub-desktop` (`src/rpc/install.rs`) resuelve el sidecar en este orden:
+
+1. `CLARIFY_SIDECAR` (ruta explícita; no descarga).
+2. `semantic-sidecar.exe` junto al ejecutable de la app.
+3. Binarios de desarrollo en `binaries/` del crate.
+4. Caché local `%LOCALAPPDATA%\ClarifyHub\bin\semantic-sidecar.exe` (o `CLARIFY_SIDECAR_CACHE` si se define).
+5. Si no existe ninguno, consulta `https://api.github.com/repos/DosiDeveloper/clarify-hub-semantic-model/releases`, elige la release más reciente no borrador que contenga ambos assets (incluye prereleases como `v0.1.0-alpha`), descarga el `.sha256` y el `.exe`, verifica el hash SHA-256, escribe el binario de forma atómica en la caché y lo ejecuta como proceso hijo.
+
+La release alpha actual es **[`v0.1.0-alpha`](https://github.com/DosiDeveloper/clarify-hub-semantic-model/releases/tag/v0.1.0-alpha)**.
 
 ### Flags y descubrimiento
 
