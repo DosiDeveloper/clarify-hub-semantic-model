@@ -78,7 +78,7 @@ func discoverModels(explicit string) string {
 		"models",
 		filepath.Join("examples", "recipes", "models"),
 		// Layout de desarrollo: el sidecar vive en clarify-hub-desktop/binaries
-		// y el repo del motor es hermano de clarify-hub-front.
+		// y el repo del motor es hermano de clarify-hub-desktop y clarify-hub-web.
 		filepath.Join("clarify-hub-semantic-engine", "models"),
 		filepath.Join("clarify-hub-semantic-engine", "examples", "recipes", "models"),
 		filepath.Join("semantic-engine", "models"),
