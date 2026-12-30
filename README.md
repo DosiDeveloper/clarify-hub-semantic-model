@@ -2,7 +2,7 @@
 
 > Motor semántico de datos en **Go**: define entidades, métricas y relaciones en **TMDL** y consulta sin escribir SQL. Diseñado para embeberse como **librería** o exponerse vía **sidecar JSON-RPC por stdio**.
 
-Proyecto privado de Clarify Hub. La app de escritorio vive en el proyecto hermano **`clarify-hub-front/clarify-hub-desktop`**: UI nativa en Rust con **GPUI Kit** (sin WebView) que lanza este motor como proceso hijo y le habla por **JSON-RPC 2.0 sobre stdio**. No necesita servidor HTTP ni puertos abiertos.
+Proyecto privado de Clarify Hub. Los clientes viven en repositorios hermanos: **[clarify-hub-desktop](https://github.com/DosiDeveloper/clarify-hub-desktop)** (UI nativa en Rust con **GPUI Kit** que lanza este motor como proceso hijo y le habla por **JSON-RPC 2.0 sobre stdio**) y **[clarify-hub-web](https://github.com/DosiDeveloper/clarify-hub-web)** (explorador en React + TypeScript). El motor no necesita servidor HTTP ni puertos abiertos.
 
 ---
 
@@ -24,7 +24,8 @@ Proyecto privado de Clarify Hub. La app de escritorio vive en el proyecto herman
 | **[docs/TMDL.md](docs/TMDL.md)** | Subconjunto TMDL soportado: sintaxis, declaraciones, propiedades, conexiones, validación y recarga. |
 | **[docs/METRX.md](docs/METRX.md)** | Lenguaje Metrx de fase 1: léxico, expresiones, consultas, funciones, límites y errores. |
 | **[ARQUITECTURA-MOTOR-SEMANTICO.md](ARQUITECTURA-MOTOR-SEMANTICO.md)** | Visión de arquitectura, componentes, protocolo IPC y roadmap del motor. |
-| **[README.md del escritorio](../clarify-hub-front/clarify-hub-desktop/README.md)** | App de escritorio GPUI, comandos de compilación y editor TMDL. |
+| **[README de clarify-hub-desktop](https://github.com/DosiDeveloper/clarify-hub-desktop)** | App de escritorio GPUI, comandos de compilación y editor TMDL. |
+| **[README de clarify-hub-web](https://github.com/DosiDeveloper/clarify-hub-web)** | Explorador web React + TypeScript, modos mock/HTTP y contrato `ClarifyApi`. |
 
 ## Requisitos
 
@@ -233,7 +234,7 @@ go build -o semantic-sidecar ./cmd/semantic-sidecar
 echo '{"jsonrpc":"2.0","id":1,"method":"catalog.list"}' | ./semantic-sidecar
 ```
 
-Para la app de escritorio, el binario se coloca en `clarify-hub-front/clarify-hub-desktop/binaries/semantic-sidecar-x86_64-pc-windows-msvc.exe` (desde la raíz del motor: `go build -o ..\clarify-hub-front\clarify-hub-desktop\binaries\semantic-sidecar-x86_64-pc-windows-msvc.exe ./cmd/semantic-sidecar`). El escritorio lo busca en `CLARIFY_SIDECAR`, junto al ejecutable de la app, o en su carpeta `binaries/`.
+Para la app de escritorio (repo hermano `clarify-hub-desktop`, clonado en el mismo directorio padre), el binario se coloca en `clarify-hub-desktop/binaries/semantic-sidecar-x86_64-pc-windows-msvc.exe` (desde la raíz del motor: `go build -o ..\clarify-hub-desktop\binaries\semantic-sidecar-x86_64-pc-windows-msvc.exe ./cmd/semantic-sidecar`). Ese binario no se versiona (el `.gitignore` del escritorio ignora `binaries/*` salvo `.gitkeep`). El escritorio lo busca en `CLARIFY_SIDECAR`, junto al ejecutable de la app, o en su carpeta `binaries/`.
 
 ### Flags y descubrimiento
 
@@ -329,7 +330,10 @@ go test ./...
 go vet ./...
 ```
 
-La app de escritorio (`clarify-hub-front/clarify-hub-desktop`) se verifica y compila con `.\scripts\build.ps1 check`, `.\scripts\build.ps1 test` y `.\scripts\build.ps1 build`; el sidecar debe recompilarse tras cambios en el motor para que el roundtrip real del escritorio use el binario actualizado.
+Los clientes viven en repositorios hermanos:
+
+- **Escritorio** (`clarify-hub-desktop`): se verifica y compila con `.\scripts\build.ps1 check`, `.\scripts\build.ps1 test` y `.\scripts\build.ps1 build`. El sidecar debe recompilarse tras cambios en el motor para que el roundtrip real del escritorio use el binario actualizado.
+- **Web** (`clarify-hub-web`): `npm install`, `npm run build` y `npm run test:smoke` (smoke E2E en jsdom contra el mock; el modo HTTP requiere un puente HTTP→JSON-RPC externo).
 
 ---
 

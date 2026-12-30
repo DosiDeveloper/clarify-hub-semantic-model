@@ -1,6 +1,6 @@
 # Arquitectura: Motor Semántico de Datos (backend Go)
 
-**Documento principal del motor.** La app de escritorio **Clarify Hub Desktop** (UI nativa en Rust sobre **GPUI Kit**, cliente JSON-RPC del sidecar) vive en el proyecto hermano: **[clarify-hub-desktop → README.md](../clarify-hub-front/clarify-hub-desktop/README.md)**.
+**Documento principal del motor.** Los clientes viven en repositorios hermanos: **Clarify Hub Desktop** (**[clarify-hub-desktop](https://github.com/DosiDeveloper/clarify-hub-desktop)**), UI nativa en Rust sobre **GPUI Kit** y cliente JSON-RPC del sidecar, y **Clarify Hub Web** (**[clarify-hub-web](https://github.com/DosiDeveloper/clarify-hub-web)**), explorador React + TypeScript con el mismo contrato.
 
 **Stack**: Go (motor) · sidecar Go con JSON-RPC 2.0 por stdio (NDJSON) · TMDL como formato de modelo · **Metrx** (fase 1) como lenguaje de fórmulas/consultas · SQLite local embebido (`duckdb`/`sqlite`) + Postgres/MySQL remotos.
 
@@ -25,7 +25,8 @@ Documentos relacionados:
 | Base de datos | **Multi-DB**: local (`sqlite` puro en Go; `duckdb` se ejecuta sobre SQLite con dialecto SQLite en builds sin CGO) + `postgres`/`mysql` remotos |
 | Datos | **Local + remoto**: archivos SQLite, siembra desde CSV (`csvDir`) y conexiones a BDs remotas |
 | Entradas de consulta | **CLI** (`cmd/engine-cli`, desarrollo) + **JSON-RPC** (sidecar) + **API Go** |
-| UI de escritorio | **Clarify Hub Desktop**: Rust + GPUI Kit (sin WebView, sin Node) en `clarify-hub-front/clarify-hub-desktop` |
+| UI de escritorio | **Clarify Hub Desktop**: Rust + GPUI Kit (sin WebView, sin Node) en el repo hermano `clarify-hub-desktop` |
+| UI web | **Clarify Hub Web**: React 18 + TypeScript + Vite en el repo hermano `clarify-hub-web` (mock en memoria o cliente JSON-RPC HTTP) |
 
 ---
 
@@ -81,7 +82,7 @@ flowchart TB
 
 - **Dentro del sidecar**: el motor es una librería importada (sin servidor HTTP interno). `engine.New(cfg)` + `Query`/`QueryMetrx`.
 - **IPC**: stdio JSON-RPC 2.0, una línea JSON por mensaje (NDJSON). El consumidor lanza el binario como proceso hijo; peticiones por stdin, respuestas por stdout, logs por stderr. Cero puertos abiertos. Se admiten notificaciones (sin `id`, sin respuesta) y lotes JSON (array).
-- **Empaquetado del binario**: compilación multiplataforma con `go build`; en desarrollo el escritorio lo busca en su carpeta `binaries/` (ver [README del escritorio](../clarify-hub-front/clarify-hub-desktop/README.md)).
+- **Empaquetado del binario**: compilación multiplataforma con `go build`; en desarrollo el escritorio lo busca en su carpeta `binaries/` (ver [README del escritorio](https://github.com/DosiDeveloper/clarify-hub-desktop)).
 
 ### 2.1. Pipeline de una consulta
 
@@ -147,7 +148,7 @@ graph TD
 
 ## 3. Estructura del repositorio (motor)
 
-Solo el backend Go y su documentación. La app de escritorio vive en `../clarify-hub-front/clarify-hub-desktop` (ver su [README](../clarify-hub-front/clarify-hub-desktop/README.md)).
+Solo el backend Go y su documentación. Los clientes viven en repositorios hermanos: `../clarify-hub-desktop` (ver su [README](https://github.com/DosiDeveloper/clarify-hub-desktop)) y `../clarify-hub-web` (ver su [README](https://github.com/DosiDeveloper/clarify-hub-web)).
 
 ```text
 semantic-engine/
@@ -491,7 +492,7 @@ flowchart LR
 
 ## 7. UI de escritorio (Rust + GPUI Kit) → `clarify-hub-desktop`
 
-La app de escritorio es un proyecto Rust independiente en `../clarify-hub-front/clarify-hub-desktop`. Su documentación (requisitos, compilación, pantallas, editor TMDL y estado) está en **[clarify-hub-desktop → README.md](../clarify-hub-front/clarify-hub-desktop/README.md)**.
+La app de escritorio es un proyecto Rust independiente en el repo hermano `clarify-hub-desktop`. Su documentación (requisitos, compilación, pantallas, editor TMDL y estado) está en **[clarify-hub-desktop → README.md](https://github.com/DosiDeveloper/clarify-hub-desktop)** y su [arquitectura](https://github.com/DosiDeveloper/clarify-hub-desktop/blob/main/docs/ARQUITECTURA.md). El cliente web equivalente vive en **[clarify-hub-web](https://github.com/DosiDeveloper/clarify-hub-web)**.
 
 Resumen de la integración:
 
@@ -536,7 +537,7 @@ timeline
 | **5** | Sidecar JSON-RPC (stdio) + recarga en caliente + conexiones | Roundtrip RPC y test real del escritorio |
 | **Metrx 1** | Parser/AST + compilador Metrx→SQL + `query.metrx` / CLI `--metrx` | `EVALUATE SUMMARIZECOLUMNS(...)`, `CALCULATE`, `TOPN`, métricas `language: metrx` y caché propia |
 
-Las **fases 6–7 (UI GPUI)** se implementan en `clarify-hub-front/clarify-hub-desktop` (ver [su README](../clarify-hub-front/clarify-hub-desktop/README.md)).
+Las **fases 6–7 (UI GPUI)** se implementan en el repo hermano `clarify-hub-desktop` (ver [su README](https://github.com/DosiDeveloper/clarify-hub-desktop)); el espejo web vive en `clarify-hub-web` (ver [su README](https://github.com/DosiDeveloper/clarify-hub-web)).
 
 Dependencias entre fases:
 
@@ -607,6 +608,7 @@ flowchart TB
 - **Integración**: `internal/executor` (SQLite en memoria + siembra CSV), `internal/rpc` (líneas JSON-RPC, lotes, notificaciones, errores), `pkg/engine` (consultas SQL y Metrx contra el modelo de ejemplo, recarga y caché).
 - **CLI**: `cmd/engine-cli` (flags y salida).
 - **Escritorio**: `clarify-hub-desktop` ejecuta tests propios (tema y roundtrip real `real_sidecar_roundtrip` contra el sidecar compilado en `binaries/`).
+- **Web**: `clarify-hub-web` ejecuta `npm run build` (typecheck + build) y `npm run test:smoke` (recorrido E2E de las cinco pantallas en jsdom contra el mock, incluidas consultas SQL, Metrx y `model.reload`).
 
 Comandos:
 
@@ -620,6 +622,13 @@ go build ./...
 # en clarify-hub-desktop
 .\scripts\build.ps1 check
 .\scripts\build.ps1 test
+```
+
+```bash
+# en clarify-hub-web
+npm install
+npm run build
+npm run test:smoke
 ```
 
 ---
