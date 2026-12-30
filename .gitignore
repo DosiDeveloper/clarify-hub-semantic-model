@@ -41,8 +41,8 @@ go.work.sum
 
 # ---------- Credenciales y config secreta ----------
 # Nunca subir contraseñas ni conexiones reales
-config/connections.yaml
-config/*.local.yaml
+config/connections.tmdl
+config/*.local.tmdl
 *.pem
 *.key
 *.p12

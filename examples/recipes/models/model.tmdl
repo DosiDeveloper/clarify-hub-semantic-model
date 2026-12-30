@@ -1,0 +1,4 @@
+/// Modelo semántico de ejemplo: recetas, ingredientes, productos y compras.
+/// Las rutas de conexión son relativas a este directorio (examples/recipes/models/).
+model recipes
+	description: Modelo semántico de ejemplo con recetas, ingredientes, productos y compras

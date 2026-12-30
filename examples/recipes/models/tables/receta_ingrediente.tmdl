@@ -1,0 +1,19 @@
+/// Líneas de ingredientes de cada receta
+table receta_ingrediente
+	label: Receta–Ingrediente
+	description: Líneas de ingredientes de cada receta
+	source: local.main.receta_ingredientes
+
+	column receta_id
+		dataType: int64
+		label: Receta ID
+	column ingrediente_id
+		dataType: int64
+		label: Ingrediente ID
+	column cantidad
+		dataType: double
+		label: Cantidad
+
+	measure cantidad_total = SUM(cantidad)
+		label: Cantidad total
+		description: Suma de cantidades de ingredientes
