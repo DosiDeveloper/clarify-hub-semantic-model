@@ -13,9 +13,10 @@ Proyecto privado de Clarify Hub. Los clientes viven en repositorios hermanos: **
 - **Resolvedor**: convierte una consulta lógica (`gasto_total por producto`) en SQL con joins automáticos (BFS sobre el grafo de relaciones), detección de fan-out y filtros validados contra el catálogo.
 - **Multi-DB**: DuckDB/SQLite local, Postgres y MySQL con dialectos intercambiables y drivers 100 % Go (sin CGO ni `gcc`).
 - **Caché semántica**: TTL configurable por consulta/entidad y limpieza al recargar el modelo.
-- **Dos formas de consumo**:
+- **Formas de consumo**:
   - Librería Go (`pkg/engine`): `engine.New(cfg)` + `Query` / `QueryMetrx`.
   - Sidecar (`cmd/semantic-sidecar`): binario con JSON-RPC 2.0 por stdin/stdout (NDJSON).
+  - LSP de Metrx (`cmd/metrx-lsp`): autocompletado, hover y diagnósticos de sintaxis/semántica para editores.
 
 ## Documentación
 
@@ -45,7 +46,8 @@ go vet ./...
 ```text
 semantic-engine/
 ├── cmd/
-│   ├── engine-cli/              # CLI de desarrollo (cobra): validate, catalog, query
+│   ├── engine-cli/              # CLI de desarrollo (cobra): validate, catalog, query, repl
+│   ├── metrx-lsp/               # language server LSP (stdio) para Metrx
 │   └── semantic-sidecar/        # sidecar JSON-RPC 2.0 por stdio (NDJSON)
 ├── pkg/
 │   └── engine/                  # API pública: Config, Engine, Query, ReloadTMDL, ValidateModels…
@@ -56,6 +58,7 @@ semantic-engine/
 │   ├── catalog/                 # carga/validación TMDL, grafo de relaciones, vistas de catálogo
 │   ├── query/                   # AST de consulta semántica SQL y Result
 │   ├── metrx/                   # lexer, parser y AST de Metrx (fase 1)
+│   ├── lsp/                     # servidor LSP de Metrx: framing, protocolo, diagnóstico, completion y hover
 │   ├── resolver/                # consulta → SQL: métricas, joins BFS, fan-out y compilador Metrx→SQL
 │   ├── planner/                 # claves y caché semántica con TTL
 │   ├── dialect/                 # dialectos: duckdb, postgres, mysql, sqlite
@@ -222,6 +225,94 @@ Flags de `query`:
 | `--metrx` | Consulta Metrx (`EVALUATE ...`); ignora los flags de consulta SQL. |
 
 Sin `--json`, el resultado se imprime como tabla y por `stderr` se muestra `(N filas · M ms · caché: sí|no)`. Los errores tipados se formatean con código y lista de detalles.
+
+### REPL (`repl`)
+
+`engine-cli repl` abre una sesión interactiva para cargar modelos TMDL con sus fuentes/conexiones y generar o ejecutar consultas Metrx:
+
+```bash
+go run ./cmd/engine-cli repl --models examples/recipes/models
+```
+
+```text
+semantic> :gen compra | gasto_total, ticket_metrx
+semantic> EVALUATE FILTER(compra, compra[total] >= 60)
+semantic> :sql EVALUATE SUMMARIZECOLUMNS(producto[nombre], "Gasto", [gasto_total])
+semantic> :load examples/recipes/models
+semantic> :quit
+```
+
+Cualquier línea que no empiece por `:` o `.` se ejecuta como consulta Metrx (`EVALUATE ...`). Para consultas multilínea, termina las líneas intermedias con `\` o deja paréntesis/llaves sin cerrar. Al iniciar intenta cargar `--models`/`--connections`; si falla, muestra un aviso y permite cargar otro modelo con `:load`.
+
+| Comando | Descripción |
+|---------|-------------|
+| `:load <modelo> [conexiones]` | Carga un directorio o archivo `.tmdl` con sus fuentes y conexiones (si se omite `[conexiones]` y el modelo es un archivo, detecta `connections.tmdl` hermano). Las conexiones locales con `csvDir` siembran sus CSV al abrirse. |
+| `:reload` | Relee el modelo actual desde disco (atómico: si falla conserva el catálogo). |
+| `:tmdl <archivo>` | Aplica un documento TMDL en caliente con `ReloadTMDL` (conserva las conexiones actuales salvo que el documento las redefina). |
+| `:catalog [texto]` | Lista o busca entidades, métricas y dimensiones. |
+| `:conns` / `:test <conexión>` | Lista conexiones y su estado; prueba una conexión (abre la BD y siembra CSV). |
+| `:gen <entidad> [dims] [\| métricas]` | Genera una consulta Metrx desde el catálogo y la ejecuta. Sin dimensiones usa la relación/defecto de la entidad; sin métricas usa todas las de la entidad. Admite `producto[nombre]`, `producto.nombre`, `producto` y métricas `nombre`, `[nombre]` o `entidad.nombre`. |
+| `:sql [metrx]` / `:run [metrx]` | Compila a SQL sin ejecutar (`PreviewMetrx`) o ejecuta (`QueryMetrx`); sin argumento usan la última consulta generada/ejecutada. |
+| `:status` | Muestra modelo, conexiones y entidades cargadas. |
+| `:help` / `:quit` | Ayuda y salida (también `:exit`, `:salir`; EOF sale). |
+
+Ejemplos de `:gen`:
+
+```text
+:gen compra                                   # producto[nombre] + todas las métricas de compra
+:gen compra producto[categoria] | ticket_metrx
+:gen producto | precio_promedio, precio_maximo_metrx
+```
+
+La carga de un modelo inválido o inexistente muestra el error y conserva el modelo anterior. `:load` acepta rutas con espacios entre comillas.
+
+---
+
+## LSP de Metrx (`cmd/metrx-lsp`)
+
+`metrx-lsp` es el **Language Server Protocol** del lenguaje de consultas Metrx. Habla JSON-RPC 2.0 con framing `Content-Length` por `stdin`/`stdout`; los logs van a `stderr`. No necesita dependencias externas ni Node.
+
+```bash
+go build -o metrx-lsp ./cmd/metrx-lsp
+./metrx-lsp --models examples/recipes/models
+```
+
+| Flag | Descripción |
+|------|-------------|
+| `--models` | Directorio o archivo `.tmdl` de modelos. Si se omite usa `CLARIFY_MODELS`; si tampoco existe, busca `models` y `examples/recipes/models` (y variantes bajo `clarify-hub-semantic-engine/` o `semantic-engine/`) desde el directorio actual y el del ejecutable, subiendo por sus ancestros. |
+| `--connections` | Archivo `connections.tmdl`. Si se omite usa `CLARIFY_CONNECTIONS` y luego busca `config/connections.tmdl` o `examples/recipes/connections.tmdl` con el mismo criterio. Si no hay archivo, valen las conexiones inline del modelo. |
+| `--stdio` | Aceptado por compatibilidad con editores; el transporte siempre es stdio. |
+| `--version` | Muestra la versión y sale. |
+
+Si no se encuentra modelo o falla su carga, el servidor arranca igualmente en **modo solo sintaxis**: diagnostica errores de `internal/metrx`, sugiere palabras clave y funciones, y avisa por `stderr` cómo pasar `--models`. No ejecuta consultas ni abre bases de datos: la validación semántica usa `Engine.PreviewMetrx` (compila a SQL sin ejecutar).
+
+### Capacidades
+
+| Capacidad | Comportamiento |
+|-----------|----------------|
+| `textDocumentSync` | Sincronización incremental (`change: 2`) con `openClose` y `save`; también acepta cambios de documento completo. `positionEncoding` es `utf-8`. |
+| `textDocument/publishDiagnostics` | Se publican al abrir, cambiar, guardar y cerrar (al cerrar se limpian). Sin modelo solo hay errores de sintaxis (`PARSE_ERROR`); con modelo se añaden los errores semánticos del motor (`FIELD_NOT_FOUND`, `METRIC_NOT_FOUND`, `ENTITY_NOT_FOUND`, `INVALID_QUERY`, `JOIN_IMPOSSIBLE`…). El rango señala la línea/columna del error de sintaxis o la referencia culpable (`entidad[campo]`, `[medida]`, nombre citado en el mensaje) y, si no se localiza, el primer token. Un documento vacío no genera diagnósticos. |
+| `textDocument/completion` | Según el contexto léxico: dentro de `entidad[` sugiere los **campos** de esa entidad; dentro de `[` sugiere **medidas** del catálogo, medidas locales de `DEFINE MEASURE` y alias de salida de `SUMMARIZE`/`SUMMARIZECOLUMNS`; en el resto sugiere palabras clave, funciones, entidades y medidas (estas se insertan como `[medida]`). No sugiere nada dentro de cadenas ni comentarios. |
+| `textDocument/hover` | Documentación Markdown de entidades, campos (`producto[nombre]`), medidas (fórmula y lenguaje SQL/Metrx), medidas locales, alias de salida, funciones (firma y descripción) y palabras clave. |
+| `workspace/executeCommand` | `metrx.reloadModel` relee el modelo desde disco y devuelve `{ok, entities?, error?, errors?}`; después recalcula los diagnósticos de todos los documentos abiertos. |
+| Recarga automática | Guardar un `.tmdl` o recibir `workspace/didChangeWatchedFiles` recarga el modelo (atómico: si falla conserva el catálogo) y republica diagnósticos. |
+
+### Configuración en editores
+
+Cualquier cliente LSP que sepa lanzar un servidor por stdio sirve. Ejemplo con el cliente integrado de Neovim:
+
+```lua
+vim.lsp.start({
+  name = "metrx-lsp",
+  cmd = {
+    "metrx-lsp",
+    "--models", vim.fn.expand("~/proyecto/models"),
+  },
+  root_dir = vim.fn.getcwd(),
+})
+```
+
+Asocia los archivos `.metrx` (o el `filetype` que uses para tus consultas) a ese cliente. En VS Code puedes usar una extensión genérica de clientes LSP o una extensión propia que lance `metrx-lsp --models <ruta>`; el servidor no requiere opciones de inicialización.
 
 ---
 

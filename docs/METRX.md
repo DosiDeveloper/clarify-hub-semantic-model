@@ -35,7 +35,13 @@ measure gasto_pan_metrx = CALCULATE(SUM(compra[total]), producto[nombre] = "Pan"
 | API Go | `e.QueryMetrx(ctx, texto)` devuelve `*Result` con `Language: "metrx"`; `e.PreviewMetrx(ctx, texto)` devuelve `PlanPreview` con `SQL`, `Args`, `Columns`, `Connection` y `Language: "metrx"` sin ejecutar. |
 | JSON-RPC | `query.metrx` con `{"query": "EVALUATE ..."}` o `{"metrx": "EVALUATE ..."}`. |
 | CLI | `engine-cli query --metrx 'EVALUATE ...'`; `--sql` muestra solo el SQL compilado, `--show-sql` imprime el SQL ejecutado en `stderr`, `--json` devuelve el resultado completo. |
+| REPL | `engine-cli repl`: consulta Metrx directa, `:sql`/`:run` para compilar/ejecutar, `:gen` para generar consultas desde el catálogo y `:load` para cargar TMDL con sus fuentes (ver README). |
+| LSP | `metrx-lsp` (`cmd/metrx-lsp`): diagnósticos de sintaxis y semántica, autocompletado de campos/medidas/entidades/funciones y hover; recarga el modelo al guardar `.tmdl` o con el comando `metrx.reloadModel` (ver README). |
 | Caché | Las consultas Metrx tienen clave de caché propia (`planner.MetrxKey`) normalizada (saltos de línea y espacios exteriores). |
+
+### 1.3. Editor (LSP)
+
+`cmd/metrx-lsp` expone el lenguaje a cualquier editor compatible con LSP por stdio. Con un modelo cargado (`--models` o `CLARIFY_MODELS`), cada documento abierto se valida con `metrx.ParseQuery` y, si la sintaxis es correcta, con `Engine.PreviewMetrx`; el primer error se publica como diagnóstico en el rango de la referencia culpable. Sin modelo solo se valida la sintaxis y se ofrecen funciones y palabras clave. El autocompletado distingue `entidad[` (campos), `[` (medidas, medidas locales de `DEFINE` y alias de `SUMMARIZE`/`SUMMARIZECOLUMNS`) y contexto general; el hover muestra la firma de funciones, palabras clave, entidades, campos y fórmulas de medidas. Detalles de flags y configuración en el **[README](../README.md#lsp-de-metrx-cmdmetrx-lsp)**.
 
 ---
 

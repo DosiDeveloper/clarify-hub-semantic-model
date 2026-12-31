@@ -14,8 +14,10 @@
 /build/
 /semantic-sidecar
 /engine-cli
+/metrx-lsp
 /cmd/semantic-sidecar/semantic-sidecar
 /cmd/engine-cli/engine-cli
+/cmd/metrx-lsp/metrx-lsp
 
 # Test y cobertura
 *.test

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,7 @@ func newRootCmd(opts *globalOpts) *cobra.Command {
 	root.AddCommand(newValidateCmd(opts))
 	root.AddCommand(newCatalogCmd(opts))
 	root.AddCommand(newQueryCmd(opts))
+	root.AddCommand(newReplCmd(opts))
 	return root
 }
 
@@ -288,34 +290,42 @@ func printJSON(v any) error {
 }
 
 func printCatalogView(view catalog.CatalogView) {
+	writeCatalogView(os.Stdout, view)
+}
+
+func writeCatalogView(out io.Writer, view catalog.CatalogView) {
 	for _, ent := range view.Entities {
-		fmt.Printf("%s — %s", ent.Name, ent.Label)
+		fmt.Fprintf(out, "%s — %s", ent.Name, ent.Label)
 		if ent.Source != "" {
-			fmt.Printf("  [%s]", ent.Source)
+			fmt.Fprintf(out, "  [%s]", ent.Source)
 		}
-		fmt.Println()
+		fmt.Fprintln(out)
 		if ent.Description != "" {
-			fmt.Printf("  %s\n", ent.Description)
+			fmt.Fprintf(out, "  %s\n", ent.Description)
 		}
 		if len(ent.Metrics) > 0 {
 			names := make([]string, 0, len(ent.Metrics))
 			for _, m := range ent.Metrics {
 				names = append(names, m.Name)
 			}
-			fmt.Printf("  métricas: %s\n", strings.Join(names, ", "))
+			fmt.Fprintf(out, "  métricas: %s\n", strings.Join(names, ", "))
 		}
 		if len(ent.Dimensions) > 0 {
 			names := make([]string, 0, len(ent.Dimensions))
 			for _, d := range ent.Dimensions {
 				names = append(names, d.Name)
 			}
-			fmt.Printf("  dimensiones: %s\n", strings.Join(names, ", "))
+			fmt.Fprintf(out, "  dimensiones: %s\n", strings.Join(names, ", "))
 		}
 	}
 }
 
 func printResult(res *query.Result) {
-	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	writeResult(os.Stdout, os.Stderr, res)
+}
+
+func writeResult(out, metaOut io.Writer, res *query.Result) {
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(res.Columns, "\t"))
 	for _, row := range res.Rows {
 		cells := make([]string, len(row))
@@ -333,7 +343,11 @@ func printResult(res *query.Result) {
 	if res.Cached {
 		cache = "sí"
 	}
-	fmt.Fprintf(os.Stderr, "(%d filas · %d ms · caché: %s)\n", len(res.Rows), res.ElapsedMS, cache)
+	lang := ""
+	if res.Language != "" {
+		lang = " · " + res.Language
+	}
+	fmt.Fprintf(metaOut, "(%d filas · %d ms · caché: %s%s)\n", len(res.Rows), res.ElapsedMS, cache, lang)
 }
 
 var wordOps = map[string]bool{

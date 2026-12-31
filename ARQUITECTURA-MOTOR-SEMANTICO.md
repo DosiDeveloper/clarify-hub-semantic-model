@@ -24,7 +24,7 @@ Documentos relacionados:
 | Lenguaje de consulta | **SQL semántico** (consulta estructurada `Query`) y **Metrx** (fase 1, conviven; sin inteligencia de tiempo) |
 | Base de datos | **Multi-DB**: local (`sqlite` puro en Go; `duckdb` se ejecuta sobre SQLite con dialecto SQLite en builds sin CGO) + `postgres`/`mysql` remotos |
 | Datos | **Local + remoto**: archivos SQLite, siembra desde CSV (`csvDir`) y conexiones a BDs remotas |
-| Entradas de consulta | **CLI** (`cmd/engine-cli`, desarrollo) + **JSON-RPC** (sidecar) + **API Go** |
+| Entradas de consulta | **CLI** (`cmd/engine-cli`, desarrollo) + **JSON-RPC** (sidecar) + **API Go** + **LSP** (`cmd/metrx-lsp`, editores) |
 | UI de escritorio | **Clarify Hub Desktop**: Rust + GPUI Kit (sin WebView, sin Node) en el repo hermano `clarify-hub-desktop` |
 | UI web | **Clarify Hub Web**: React 18 + TypeScript + Vite en el repo hermano `clarify-hub-web` (mock en memoria o cliente JSON-RPC HTTP) |
 
@@ -139,6 +139,9 @@ graph TD
     RPC --> Err
     CLI["cmd/engine-cli"] --> Engine
     Sidecar["cmd/semantic-sidecar"] --> RPC
+    LSP["cmd/metrx-lsp"] --> LSPkg["internal/lsp"]
+    LSPkg --> Engine
+    LSPkg --> Metrx
 
     style Engine fill:#c8e6c9,stroke:#2e7d32
     style Resolver fill:#f9d6ff,stroke:#9b59b6
@@ -154,7 +157,8 @@ Solo el backend Go y su documentación. Los clientes viven en repositorios herma
 semantic-engine/
 ├── cmd/
 │   ├── semantic-sidecar/        # main.go: flags + descubrimiento + loop stdio JSON-RPC
-│   └── engine-cli/              # CLI de desarrollo (cobra): validate, catalog, query
+│   ├── metrx-lsp/               # language server LSP (stdio) para Metrx
+│   └── engine-cli/              # CLI de desarrollo (cobra): validate, catalog, query, repl
 ├── pkg/
 │   └── engine/                  # API pública importable
 │       ├── engine.go            # New, Query, Preview, QueryMetrx, PreviewMetrx, Catalog, Reload, ReloadTMDL…
@@ -166,6 +170,7 @@ semantic-engine/
 │   ├── catalog/                 # carga/validación TMDL, grafo de relaciones, conexiones, vistas de catálogo
 │   ├── query/                   # AST de consulta SQL semántica (Query, Filter, OrderBy, Result)
 │   ├── metrx/                   # lexer, parser y AST de Metrx (fase 1)
+│   ├── lsp/                     # servidor LSP de Metrx (stdio): framing, diagnóstico, completion y hover
 │   ├── resolver/                # consulta → SQL + compilador Metrx → SQL (joins BFS, fan-out, agregados)
 │   ├── planner/                 # claves y caché semántica con TTL (planner.Key, planner.MetrxKey)
 │   ├── dialect/                 # dialectos: duckdb, postgres, mysql, sqlite
@@ -322,6 +327,14 @@ ORDER BY [Gasto] DESC
 ```
 
 La referencia completa (gramática, funciones, tabla de límites y errores) está en **[docs/METRX.md](docs/METRX.md)**.
+
+### 4.10. LSP de Metrx — `internal/lsp` + `cmd/metrx-lsp`
+
+`cmd/metrx-lsp` expone Metrx a editores mediante **LSP por stdio** (JSON-RPC 2.0 con cabeceras `Content-Length`), implementado solo con la biblioteca estándar:
+
+- **Diagnósticos**: `metrx.ParseQuery` para sintaxis y `Engine.PreviewMetrx` para semántica contra el catálogo (sin abrir BD); el rango señala línea/columna del parser o la referencia culpable. Sin modelo cargado funciona en modo solo sintaxis.
+- **Autocompletado y hover**: conscientes del catálogo (`entidades`, `campos`, `medidas` SQL/Metrx), de medidas locales `DEFINE MEASURE` y de alias de `SUMMARIZE`/`SUMMARIZECOLUMNS`; también funciones y palabras clave de Metrx.
+- **Recarga**: comando `metrx.reloadModel`, guardado de `.tmdl` y `workspace/didChangeWatchedFiles` recargan el modelo de forma atómica y recalcular diagnósticos.
 
 ---
 

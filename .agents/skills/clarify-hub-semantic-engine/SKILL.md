@@ -1,6 +1,6 @@
 ---
 name: clarify-hub-semantic-engine
-description: Guía del motor semántico Go de Clarify Hub (Go 1.27, CGO_ENABLED=0): TMDL, Metrx, resolvedor SQL con joins BFS, dialectos multi-DB, caché, CLI y sidecar JSON-RPC 2.0 stdio (NDJSON). Úsala para cambiar el parser TMDL o Metrx, el resolvedor, dialectos, ejecutor, RPC, CLI, tests de Go o compilar el sidecar para desktop y web.
+description: Guía del motor semántico Go de Clarify Hub (Go 1.27, CGO_ENABLED=0): TMDL, Metrx, resolvedor SQL con joins BFS, dialectos multi-DB, caché, CLI, LSP de Metrx y sidecar JSON-RPC 2.0 stdio (NDJSON). Úsala para cambiar el parser TMDL o Metrx, el resolvedor, dialectos, ejecutor, RPC, CLI, LSP, tests de Go o compilar el sidecar para desktop y web.
 ---
 
 # Clarify Hub Semantic Engine
@@ -21,6 +21,10 @@ go run ./cmd/engine-cli query --models examples/recipes/models \
   --entity compra --metric gasto_total --dimension producto --limit 10 --show-sql
 go run ./cmd/engine-cli query --models examples/recipes/models \
   --metrx 'EVALUATE SUMMARIZECOLUMNS(producto[nombre], "Gasto", [gasto_total]) ORDER BY [Gasto] DESC'
+go run ./cmd/engine-cli repl --models examples/recipes/models   # REPL: Metrx + :load / :gen
+
+# LSP de Metrx (stdio; logs a stderr)
+go run ./cmd/metrx-lsp --models examples/recipes/models
 
 # Sidecar
 go build -o semantic-sidecar ./cmd/semantic-sidecar
@@ -39,8 +43,10 @@ Requisitos: Go 1.27+ y `CGO_ENABLED=0` (sin `gcc`). Drivers 100 % Go (`modernc.o
 
 | Ruta | Responsabilidad |
 |---|---|
-| `cmd/engine-cli/` | CLI: `validate`, `catalog`, `query` (flags con alias en español). |
+| `cmd/engine-cli/` | CLI: `validate`, `catalog`, `query`, `repl` (flags con alias en español; `repl.go` con REPL Metrx/TMDL). |
 | `cmd/semantic-sidecar/` | Loop JSON-RPC 2.0 NDJSON por stdin/stdout. |
+| `cmd/metrx-lsp/` | Binario LSP de Metrx por stdio (`--models`, `--connections`, `--stdio`, `--version`); si no hay modelo arranca en modo solo sintaxis. |
+| `internal/lsp/` | Servidor LSP sin dependencias: framing `Content-Length`, ciclo JSON-RPC, diagnósticos (`ParseQuery` + `PreviewMetrx`), completion, hover, recarga (`metrx.reloadModel`, `.tmdl`, `didChangeWatchedFiles`). |
 | `pkg/engine/` | API pública: `Config`, `Engine`, `New`, `Query`, `QueryMetrx`, `Preview`, `PreviewMetrx`, `Reload`, `ReloadTMDL`, `Catalog`, `Connections`, `TestConnection`, `CreateConnection`, `Dialects`, `Close`, `ValidateModels`. |
 | `internal/model/` | Structs de dominio (`Entity`, `Field`, `Metric`, `Connection`, etc.). |
 | `internal/tmdl/` | Lexer/parser TMDL → modelo. |
@@ -79,13 +85,13 @@ Requisitos: Go 1.27+ y `CGO_ENABLED=0` (sin `gcc`). Drivers 100 % Go (`modernc.o
 
 ## Tests
 
-Tests colocados `*_test.go` por paquete. `pkg/engine` prueba el modelo de ejemplo de extremo a extremo (agregados, fan-out, multi-hop, granularidad temporal, parametrización, caché, recarga, conexiones, preview); `internal/rpc` cubre métodos, errores de protocolo, lotes/notificaciones y framing NDJSON; `internal/resolver`, `internal/metrx`, `internal/catalog`, `internal/tmdl`, `internal/dialect`, `internal/executor` y `cmd/engine-cli` tienen sus propias pruebas.
+Tests colocados `*_test.go` por paquete. `pkg/engine` prueba el modelo de ejemplo de extremo a extremo (agregados, fan-out, multi-hop, granularidad temporal, parametrización, caché, recarga, conexiones, preview); `internal/rpc` cubre métodos, errores de protocolo, lotes/notificaciones y framing NDJSON; `internal/lsp` cubre framing, inicialización, diagnósticos de sintaxis/semántica, cambios incrementales, completion, hover, recarga y modo sin modelo; `internal/resolver`, `internal/metrx`, `internal/catalog`, `internal/tmdl`, `internal/dialect`, `internal/executor` y `cmd/engine-cli` tienen sus propias pruebas.
 
 Verifica siempre con `go build ./...`, `go test ./...` y `go vet ./...` (con `CGO_ENABLED=0`).
 
 ## Documentación
 
-- `README.md`: inicio rápido, API Go, CLI y sidecar.
+- `README.md`: inicio rápido, API Go, CLI, LSP de Metrx y sidecar.
 - `docs/TMDL.md`: sintaxis y reglas del subconjunto TMDL.
 - `docs/METRX.md`: lenguaje Metrx fase 1, límites y errores.
 - `ARQUITECTURA-MOTOR-SEMANTICO.md`: pipeline, componentes, IPC y roadmap.
